@@ -5,7 +5,7 @@ from rclpy.node import Node
 from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
 import torch
-from transformers import Blip2ForConditionalGeneration, AutoImageProcessor, AutoTokenizer
+from transformers import Blip2Processor, Blip2ForConditionalGeneration
 from PIL import Image as PILImage
 import cv2
 import numpy as np
@@ -24,8 +24,7 @@ class BLIP2VisionNode(Node):
         self.get_logger().info("📦 Loading BLIP-2 model...")
         model_name = "Salesforce/blip2-opt-2.7b"  # 또는 "Salesforce/blip2-flan-t5-xl"
         
-        self.image_processor = AutoImageProcessor.from_pretrained(model_name)
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=False)
+        self.processor = Blip2Processor.from_pretrained(model_name)
         self.model = Blip2ForConditionalGeneration.from_pretrained(
             model_name,
             torch_dtype=torch.float16 if self.device.type == 'cuda' else torch.float32
@@ -39,7 +38,7 @@ class BLIP2VisionNode(Node):
         # 카메라 구독
         self.subscription = self.create_subscription(
             Image,
-            '/camera_left/image_raw',  # 토픽 이름
+            '/camera_center/image_raw',  # 토픽 이름
             self.image_callback,
             10
         )
@@ -54,7 +53,7 @@ class BLIP2VisionNode(Node):
         # 자연어 명령 (나중에 토픽으로 받을 수도 있음)
         self.question = "What objects are in this image?"
         
-        self.get_logger().info("🎥 Subscribed to /camera_left/image_raw")
+        self.get_logger().info("🎥 Subscribed to /camera_center/image_raw")
         self.get_logger().info(f"❓ Question: {self.question}")
     
     def image_callback(self, msg):
@@ -81,17 +80,18 @@ class BLIP2VisionNode(Node):
             pil_image = PILImage.fromarray(rgb_image)
             
             # BLIP-2 입력 준비
-            pixel_values = self.image_processor(images=pil_image, return_tensors="pt").pixel_values
-            pixel_values = pixel_values.to(self.device, torch.float16 if self.device.type == 'cuda' else torch.float32)
-            
-            input_ids = self.tokenizer(self.question, return_tensors="pt").input_ids.to(self.device)
+            inputs = self.processor(
+                images=pil_image,
+                text=self.question,
+                return_tensors="pt"
+            ).to(self.device, torch.float16 if self.device.type == 'cuda' else torch.float32)
             
             # 추론
             with torch.no_grad():
-                generated_ids = self.model.generate(pixel_values=pixel_values, max_new_tokens=50)
+                generated_ids = self.model.generate(**inputs, max_new_tokens=50)
             
             # 결과 디코딩
-            answer = self.tokenizer.batch_decode(generated_ids, skip_special_tokens=True)[0].strip()
+            answer = self.processor.batch_decode(generated_ids, skip_special_tokens=True)[0].strip()
             
             # 결과 출력
             self.get_logger().info(f"❓ Q: {self.question}")

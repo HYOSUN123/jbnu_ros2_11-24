@@ -3,18 +3,35 @@ from launch_ros.actions import Node
 import os
 
 def generate_launch_description():
-    # ⚙️ 실제 경로를 명시 (install 폴더 대신 src 폴더 사용)
     params_file = os.path.expanduser(
         '~/my_robot_hyo/src/my_robot/config/nav2_params.yaml'
     )
 
-    # 🚗 Navigation2 주요 노드 정의
+    # Behavior Tree XML 지정 — Humble에서 정상 작동하는 파일
+    bt_xml = '/opt/ros/humble/share/nav2_bt_navigator/behavior_trees/navigate_w_replanning_time.xml'
+
+    map_server = Node(
+        package='nav2_map_server',
+        executable='map_server',
+        name='map_server',
+        output='screen',
+        parameters=[params_file]
+    )
+
+    amcl = Node(
+        package='nav2_amcl',
+        executable='amcl',
+        name='amcl',
+        output='screen',
+        parameters=[params_file]
+    )
+
     controller_server = Node(
         package='nav2_controller',
         executable='controller_server',
         name='controller_server',
         output='screen',
-        parameters=[params_file],
+        parameters=[params_file]
     )
 
     planner_server = Node(
@@ -22,7 +39,7 @@ def generate_launch_description():
         executable='planner_server',
         name='planner_server',
         output='screen',
-        parameters=[params_file],
+        parameters=[params_file]
     )
 
     behavior_server = Node(
@@ -30,7 +47,7 @@ def generate_launch_description():
         executable='behavior_server',
         name='behavior_server',
         output='screen',
-        parameters=[params_file],
+        parameters=[params_file]
     )
 
     bt_navigator = Node(
@@ -38,10 +55,31 @@ def generate_launch_description():
         executable='bt_navigator',
         name='bt_navigator',
         output='screen',
-        parameters=[params_file],
+        parameters=[
+            params_file,
+            {
+                'default_nav_to_pose_bt_xml': bt_xml,
+                'default_nav_through_poses_bt_xml': bt_xml
+            }
+        ]
     )
 
-    lifecycle_manager = Node(
+    lifecycle_manager_localization = Node(
+        package='nav2_lifecycle_manager',
+        executable='lifecycle_manager',
+        name='lifecycle_manager_localization',
+        output='screen',
+        parameters=[{
+            'use_sim_time': True,
+            'autostart': True,
+            'node_names': [
+                'map_server',
+                'amcl'
+            ]
+        }]
+    )
+
+    lifecycle_manager_navigation = Node(
         package='nav2_lifecycle_manager',
         executable='lifecycle_manager',
         name='lifecycle_manager_navigation',
@@ -55,13 +93,16 @@ def generate_launch_description():
                 'behavior_server',
                 'bt_navigator'
             ]
-        }],
+        }]
     )
 
     return LaunchDescription([
+        map_server,
+        amcl,
         controller_server,
         planner_server,
         behavior_server,
         bt_navigator,
-        lifecycle_manager
+        lifecycle_manager_localization,
+        lifecycle_manager_navigation
     ])

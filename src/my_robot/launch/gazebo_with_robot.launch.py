@@ -47,7 +47,7 @@ def generate_launch_description():
         Node(
             package='gazebo_ros',
             executable='spawn_entity.py',
-            arguments=['-entity', 'my_robot', '-file', urdf_file],
+            arguments=['-entity', 'my_robot', '-file', urdf_file, '-x', '8', '-y', '0', '-z', '0.5'],
             output='screen'
         ),
         
@@ -57,18 +57,18 @@ def generate_launch_description():
             executable='pointcloud_to_laserscan_node',
             name='pointcloud_to_laserscan',
             parameters=[{
-                'target_frame': 'base_scan',
-                'transform_tolerance': 0.01,
-                'min_height': 0.15,
-                'max_height': 1.8,
-                'angle_min': -3.14159,
-                'angle_max': 3.14159,
-                'angle_increment': 0.0087,
-                'scan_time': 0.1,
-                'range_min': 0.3,
-                'range_max': 30.0,
-                'use_inf': True,
-                'inf_epsilon': 1.0
+                    'target_frame': 'base_scan',
+                    'transform_tolerance': 0.01,
+                    'min_height': 0.15,
+                    'max_height': 1.8,
+                    'angle_min': -3.14159,
+                    'angle_max': 3.14159,
+                    'angle_increment': 0.0087,
+                    'scan_time': 0.1,
+                    'range_min': 0.3,
+                    'range_max': 30.0,
+                    'use_inf': True,
+                    'inf_epsilon': 1.0
             }],
             remappings=[
                 ('cloud_in', '/velodyne_points'),
